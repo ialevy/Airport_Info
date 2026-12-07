@@ -1,0 +1,14 @@
+[Unit]
+Description=Pi Airport Display
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/pi-airport-display
+ExecStart=/home/pi/pi-airport-display/venv/bin/python app.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

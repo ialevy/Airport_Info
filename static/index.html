@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airport Display</title>
+<style>
+  :root {
+    --bg:#0b0f14; --panel:#131a22; --edge:#233041; --text:#e6edf3; --dim:#7d8b9a;
+    --accent:#4cc2ff; --cap:#ffb020; --ok:#3fb950; --warn:#d29922; --bad:#f85149;
+  }
+  * { box-sizing:border-box; margin:0; }
+  html,body { height:100%; background:var(--bg); color:var(--text);
+    font-family:system-ui,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  .app { display:grid; height:100%; padding:10px; gap:10px;
+    grid-template-columns: minmax(380px, 42%) 1fr;
+    grid-template-rows: auto 1fr auto; grid-template-areas:"head head" "left map" "foot foot"; }
+  footer.disclaimer { grid-area:foot; text-align:center; font-weight:700; letter-spacing:.06em; font-size:.95rem;
+    color:#fff; background:#8b1a1a; border:1px solid var(--bad); border-radius:8px; padding:6px 10px; }
+  .panel { background:var(--panel); border:1px solid var(--edge); border-radius:10px; padding:10px 12px; min-height:0; }
+  header { grid-area:head; display:flex; justify-content:space-between; align-items:baseline; }
+  header h1 { font-size:1.6rem; letter-spacing:.04em; }
+  header h1 span { color:var(--dim); font-weight:400; font-size:1rem; margin-left:.6rem; }
+  header { align-items:center; }
+  .brand { display:flex; align-items:center; gap:18px; min-width:0; }
+  .logo { background:#fff; border-radius:8px; padding:5px 12px; display:flex; flex:none; }
+  .logo img { height:34px; width:auto; display:block; }
+  #clock { text-align:right; line-height:1.2; font-variant-numeric:tabular-nums; }
+  #clock .tl { font-size:1.25rem; color:var(--text); }
+  #clock .tz { font-size:1rem; color:var(--accent); letter-spacing:.04em; }
+  #clock .nc { font-size:.85rem; color:var(--dim); margin-top:2px; }
+  #clock .nc b { color:var(--cap); font-weight:600; }
+  .left { grid-area:left; display:flex; flex-direction:column; gap:10px; min-height:0; }
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tile { background:#0e141b; border:1px solid var(--edge); border-radius:8px; padding:8px 10px; }
+  .tile .k { color:var(--dim); font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; }
+  .tile .v { font-size:1.5rem; font-weight:600; font-variant-numeric:tabular-nums; margin-top:2px; }
+  .tile .s { color:var(--dim); font-size:.8rem; }
+  .wind { grid-column:span 2; display:flex; align-items:center; gap:12px; }
+  .wind svg { width:64px; height:64px; flex:none; }
+  .cat { padding:1px 8px; border-radius:6px; font-size:.8rem; font-weight:700; color:#000; }
+  .VFR{background:var(--ok)} .MVFR{background:#58a6ff} .IFR{background:var(--bad)} .LIFR{background:#d26be0}
+  .rwy { margin-top:8px; background:#0e141b; border:1px solid var(--edge); border-radius:8px; padding:8px 12px;
+    display:flex; align-items:center; gap:16px; }
+  .rwy .big { font-size:2.1rem; font-weight:700; color:var(--ok); white-space:nowrap; line-height:1; }
+  .rwy .big small { display:block; font-size:.68rem; color:var(--dim); font-weight:500; letter-spacing:.08em; text-transform:uppercase; margin-bottom:3px; }
+  .rwy .det { font-size:1.05rem; font-variant-numeric:tabular-nums; }
+  .rwy .det .sub { font-size:.8rem; color:var(--dim); margin-top:2px; }
+  .warn { color:var(--warn); } .bad { color:var(--bad); }
+  @keyframes flashred { 0%,49% { background:rgba(248,81,73,.55); border-color:var(--bad); }
+                        50%,100% { background:#0e141b; border-color:var(--edge); } }
+  .flash { animation:flashred 1s steps(1,end) infinite; }
+  .rwy.flash .big, .rwy.flash .det, .tile.flash .v { color:var(--bad); }
+  .taf { display:flex; flex-direction:column; max-height:30%; flex:0 1 auto; }
+  .taf h2 { font-size:.9rem; color:var(--dim); text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px; display:flex; justify-content:space-between; }
+  .taf h2 span { text-transform:none; letter-spacing:0; font-size:.75rem; }
+  .tp { display:grid; grid-template-columns:3.2rem 9.5rem 1fr; gap:8px; align-items:baseline; padding:3px 0; border-top:1px solid #1b2531; font-size:.88rem; }
+  .tp.active { background:rgba(76,194,255,.08); }
+  .tp .lbl { color:var(--dim); font-size:.78rem; font-variant-numeric:tabular-nums; }
+  .tp .cat { text-align:center; font-size:.72rem; padding:1px 0; }
+  .tp .body { font:.82rem ui-monospace,Menlo,monospace; }
+  .tp .wx { color:var(--warn); }
+  .tafraw { color:var(--dim); font:.7rem ui-monospace,Menlo,monospace; margin-top:6px; word-break:break-word; }
+  #raw { color:var(--dim); font:.72rem ui-monospace,Menlo,monospace; margin-top:8px; word-break:break-word; }
+  .acwrap { flex:1; display:flex; flex-direction:column; min-height:0; }
+  .acwrap h2 { font-size:.9rem; color:var(--dim); text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px; }
+  .scroll { overflow:auto; min-height:0; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th { text-align:left; color:var(--dim); font-weight:500; font-size:.72rem; padding:2px 6px; }
+  td { padding:3px 6px; border-top:1px solid #1b2531; font-size:.95rem; }
+  tr.cap td { color:var(--cap); font-weight:600; }
+  .uat { font-size:.62rem; color:var(--accent); border:1px solid var(--accent); border-radius:4px; padding:0 3px; margin-left:4px; vertical-align:middle; }
+  .mapwrap { grid-area:map; position:relative; padding:6px; }
+  canvas { width:100%; height:100%; display:block; }
+  .legend { position:absolute; left:16px; top:14px; font-size:.8rem; color:var(--dim); display:flex; flex-wrap:wrap; gap:6px 14px; max-width:calc(100% - 32px); }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; }
+  #status { position:absolute; right:14px; bottom:12px; font-size:.75rem; color:var(--dim); }
+  @media (max-width:820px){ .app{grid-template-columns:1fr; grid-template-rows:auto auto 300px auto; grid-template-areas:"head" "left" "map" "foot"; overflow:auto;} html,body{overflow:auto} }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="panel">
+    <div class="brand">
+      <span class="logo"><img src="/static/cap-logo.png" alt="Civil Air Patrol"></span>
+      <h1 id="apt">----<span id="aptname"></span></h1>
+    </div>
+    <div id="clock"></div>
+  </header>
+
+  <section class="left">
+    <div class="panel">
+      <div class="tiles">
+        <div class="tile wind">
+          <svg viewBox="-32 -32 64 64">
+            <circle r="28" fill="none" stroke="#2c3a4c" stroke-width="2"/>
+            <g id="arrow"><path d="M0,-24 L7,6 L0,1 L-7,6 Z" fill="#4cc2ff"/></g>
+            <text y="-33" x="0" fill="#7d8b9a" font-size="0"></text>
+          </svg>
+          <div>
+            <div class="k">Wind</div>
+            <div class="v" id="wind">--</div>
+            <div class="s" id="gust">&nbsp;</div>
+          </div>
+        </div>
+        <div class="tile"><div class="k">Flight cat</div><div class="v"><span id="cat" class="cat">--</span></div><div class="s" id="vis">&nbsp;</div></div>
+        <div class="tile"><div class="k">Temp</div><div class="v" id="temp">--</div><div class="s" id="tempf"></div></div>
+        <div class="tile"><div class="k">Dewpoint</div><div class="v" id="dew">--</div><div class="s" id="dewf"></div></div>
+        <div class="tile"><div class="k">Altimeter</div><div class="v" id="alt">--</div><div class="s">inHg</div></div>
+      </div>
+      <div class="rwy">
+        <div class="big"><small>Best runway</small><span id="rwyId">--</span></div>
+        <div class="det" id="rwyDet">--<div class="sub" id="rwySub"></div></div>
+      </div>
+      <div id="raw"></div>
+    </div>
+
+    <div class="panel taf">
+      <h2><b id="tafHead">TAF</b><span id="tafMeta"></span></h2>
+      <div class="scroll" id="taf"></div>
+    </div>
+
+    <div class="panel acwrap">
+      <h2 id="achead">Aircraft in area</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Callsign</th><th>Type</th><th>Alt (ft)</th><th>GS</th><th>Dist / Brg</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel mapwrap">
+    <canvas id="map"></canvas>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--cap)"></i><span id="capLabel">CAP</span></span>
+      <span><i class="dot" style="background:#4b5a6b"></i>Other</span>
+      <span><i class="dot" style="background:#3fb950"></i>VFR</span>
+      <span><i class="dot" style="background:#4c9cff"></i>MVFR</span>
+      <span><i class="dot" style="background:#f85149"></i>IFR</span>
+      <span><i class="dot" style="background:#d26be0"></i>LIFR</span>
+      <span><i class="dot" style="background:#6b7785"></i>No METAR</span>
+      <span><i class="dot" style="background:transparent;border:2px solid var(--accent);width:11px;height:11px"></i>Home</span>
+    </div>
+    <div id="status"></div>
+  </section>
+
+  <footer class="disclaimer">Not to be used for flight planning - ONLY USE OFFICIAL SOURCES!</footer>
+</div>
+
+<script>
+// Coarse Virginia outline [lon, lat]. Drop a real boundary in static/virginia.geojson
+// (see README) and it is used automatically instead.
+const VA_FALLBACK = [[
+  [-83.68,36.60],[-81.68,36.59],[-80.0,36.54],[-78.0,36.54],[-76.92,36.55],[-75.87,36.55],
+  [-75.99,36.92],[-76.30,37.00],[-76.23,37.60],[-76.30,37.95],[-76.55,38.20],[-76.95,38.30],
+  [-77.04,38.40],[-77.28,38.35],[-77.32,38.60],[-77.04,38.79],[-77.25,38.97],[-77.45,39.05],
+  [-77.72,39.32],[-77.83,39.15],[-78.40,39.20],[-78.70,38.90],[-79.20,38.60],[-79.50,38.45],
+  [-79.65,38.60],[-79.75,38.45],[-79.92,38.20],[-80.30,37.55],[-80.85,37.40],[-81.35,37.30],
+  [-81.97,37.54],[-82.60,37.25],[-83.68,36.60]
+]];
+const VA_SHORE = [[[-75.98,37.12],[-75.90,37.35],[-75.40,37.85],[-75.24,38.03],[-75.70,37.95],[-76.0,37.25],[-75.98,37.12]]];
+let polys = [VA_FALLBACK[0], VA_SHORE[0]];
+
+const $ = id => document.getElementById(id);
+let cfg = null, last = null;
+const cv = $("map"), ctx = cv.getContext("2d");
+
+async function loadGeo() {
+  try {
+    const r = await fetch("/static/virginia.geojson"); if (!r.ok) return;
+    const g = await r.json(); const out = [];
+    const take = geom => {
+      if (!geom) return;
+      if (geom.type === "Polygon") out.push(geom.coordinates[0]);
+      if (geom.type === "MultiPolygon") geom.coordinates.forEach(p => out.push(p[0]));
+    };
+    if (g.type === "FeatureCollection") g.features.forEach(f => take(f.geometry));
+    else if (g.type === "Feature") take(g.geometry); else take(g);
+    if (out.length) polys = out;
+  } catch (e) {}
+}
+
+function proj(lon, lat) {
+  const b = cfg.map_bbox, k = Math.cos(((b.lat_min + b.lat_max) / 2) * Math.PI / 180);
+  const spanX = (b.lon_max - b.lon_min) * k, spanY = (b.lat_max - b.lat_min);
+  const W = cv.width, H = cv.height, pad = 14;
+  const s = Math.min((W - 2*pad) / spanX, (H - 2*pad) / spanY);
+  const ox = (W - spanX * s) / 2, oy = (H - spanY * s) / 2;
+  return [ox + (lon - b.lon_min) * k * s, oy + (b.lat_max - lat) * s];
+}
+
+function drawMap() {
+  if (!cfg) return;
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  cv.width = r.width * d; cv.height = r.height * d;
+  const u = d;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+
+  ctx.lineJoin = "round";
+  polys.forEach(ring => {
+    ctx.beginPath();
+    ring.forEach(([lo, la], i) => { const [x, y] = proj(lo, la); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.closePath();
+    ctx.fillStyle = "#16212d"; ctx.fill();
+    ctx.strokeStyle = "#3a5068"; ctx.lineWidth = 1.6 * u; ctx.stroke();
+  });
+
+  // airport + area ring
+  const a = cfg.airport, [ax, ay] = proj(a.lon, a.lat);
+  if (last) {
+    const [ex] = proj(a.lon + (last.area_radius_nm / 60) / Math.cos(a.lat * Math.PI/180), a.lat);
+    ctx.beginPath(); ctx.arc(ax, ay, Math.abs(ex - ax), 0, 7);
+    ctx.strokeStyle = "rgba(76,194,255,.35)"; ctx.setLineDash([5*u, 5*u]); ctx.lineWidth = u; ctx.stroke(); ctx.setLineDash([]);
+  }
+  // airports: dot color = current flight category (gray if no METAR)
+  const CATCOL = { VFR: "#3fb950", MVFR: "#4c9cff", IFR: "#f85149", LIFR: "#d26be0" }, NOCAT = "#6b7785";
+  const cats = (last && last.airport_cats) || {};
+  ctx.font = (12*u) + "px system-ui";
+  (cfg.map_airports || []).forEach(p => {
+    const [x, y] = proj(p.lon, p.lat);
+    ctx.fillStyle = CATCOL[cats[p.icao]] || NOCAT; ctx.beginPath(); ctx.arc(x, y, 6*u, 0, 7); ctx.fill();
+    ctx.lineWidth = 1.2*u; ctx.strokeStyle = "rgba(11,15,20,.9)"; ctx.stroke();
+    ctx.fillStyle = "#b8c4d0"; ctx.fillText(p.icao, x + 9*u, y + 4*u);
+  });
+
+  // home field: same category color, with a blue ring so it stands out
+  ctx.fillStyle = CATCOL[cats[a.icao]] || NOCAT; ctx.beginPath(); ctx.arc(ax, ay, 6.5*u, 0, 7); ctx.fill();
+  ctx.lineWidth = 2.6*u; ctx.strokeStyle = "#4cc2ff"; ctx.stroke();
+  ctx.fillStyle = "#4cc2ff"; ctx.font = "600 " + (12.5*u) + "px system-ui"; ctx.fillText(a.icao, ax + 11*u, ay - 8*u);
+
+  if (!last) return;
+  ctx.fillStyle = "#4b5a6b";
+  last.other.forEach(p => { const [x, y] = proj(p.lon, p.lat); ctx.fillRect(x - 1.5*u, y - 1.5*u, 3*u, 3*u); });
+
+  last.cap.forEach(p => {
+    const [x, y] = proj(p.lon, p.lat);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(((p.trk || 0) * Math.PI) / 180);
+    ctx.fillStyle = "#ffb020"; ctx.beginPath();
+    ctx.moveTo(0, -8*u); ctx.lineTo(5*u, 6*u); ctx.lineTo(0, 3*u); ctx.lineTo(-5*u, 6*u); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#ffb020"; ctx.font = "600 " + (11*u) + "px system-ui";
+    ctx.fillText(p.callsign, x + 8*u, y + 4*u);
+  });
+}
+
+const dir = d => d == null ? "--" : (d === "VRB" ? "VRB" : String(d).padStart(3, "0") + "°");
+const fmt = (v, dp = 0) => v == null ? "--" : Number(v).toFixed(dp);
+
+function render(d) {
+  last = d;
+  $("apt").firstChild.nodeValue = d.airport.icao;
+  $("aptname").textContent = d.airport.name || "";
+  const m = d.metar;
+  if (m && m.ok !== false) {
+    const calm = !m.wspd;
+    $("wind").textContent = calm ? "Calm" : dir(m.wdir) + " @ " + m.wspd + " kt";
+    $("gust").innerHTML = m.wgst ? "Gusting " + m.wgst + " kt" : "&nbsp;";
+    if (typeof m.wdir === "number" && !calm) $("arrow").setAttribute("transform", "rotate(" + (m.wdir + 180) + ")");
+    $("temp").textContent = fmt(m.temp_c, 0) + "°C";  $("tempf").textContent = fmt(m.temp_f, 0) + "°F";
+    $("dew").textContent = fmt(m.dewp_c, 0) + "°C";   $("dewf").textContent = fmt(m.dewp_f, 0) + "°F";
+    $("alt").textContent = fmt(m.altim_inhg, 2);
+    $("cat").textContent = m.flt_cat || "--"; $("cat").className = "cat " + (m.flt_cat || "");
+    $("vis").textContent = m.visib != null ? "Vis " + m.visib + " SM" : "";
+    $("raw").textContent = (m.raw || "") + (m.stale ? "  (stale)" : "");
+  } else {
+    $("raw").textContent = "Weather unavailable: " + ((m && m.error) || "");
+  }
+
+  renderRunway(d.runways);
+  document.querySelector(".rwy").classList.toggle("flash", !!d.high_wind);
+  document.querySelector(".tile.wind").classList.toggle("flash", !!d.high_wind);
+  renderTaf(d.taf);
+
+  $("achead").textContent = "Aircraft within " + d.area_radius_nm + " nm" +
+    (d.area_max_alt_ft != null ? ", below " + d.area_max_alt_ft.toLocaleString() + " ft" : "") + " (" + d.area.length + ")";
+  $("capLabel").textContent = cfg.callsign_prefix + " (" + d.cap.length + ")";
+  $("rows").innerHTML = d.area.slice(0, 14).map(a =>
+    "<tr class='" + (a.is_cap ? "cap" : "") + "'><td>" + a.callsign + (a.src === "978" ? " <small class='uat'>UAT</small>" : "") + "</td><td>" + (a.type || "") +
+    "</td><td>" + (a.alt == null ? "--" : a.alt.toLocaleString()) + "</td><td>" + (a.gs ?? "--") +
+    "</td><td>" + a.dist + " nm / " + String(a.brg).padStart(3, "0") + "°</td></tr>").join("");
+  const rx = (d.receivers || []).map(r =>
+    "<span style='color:" + (r.ok ? "#3fb950" : "#f85149") + "' title='" + (r.error || "").replace(/'/g, "") + "'>" +
+    r.name + (r.ok ? ": " + r.count : ": OFFLINE") + "</span>").join(" • ");
+  $("status").innerHTML = (rx ? rx + " • " : "") + d.total_tracked + " tracked • updated " + d.updated;
+  drawMap();
+}
+
+function renderTaf(t) {
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  if (!t || t.ok === false) {
+    $("tafHead").textContent = "TAF";
+    $("tafMeta").textContent = "";
+    $("taf").innerHTML = "<div class='tafraw'>TAF unavailable" + (t && t.error ? ": " + esc(t.error) : "") + "</div>";
+    return;
+  }
+  $("tafHead").textContent = "TAF " + t.station;
+  $("tafMeta").textContent = (t.issued ? "Issued " + t.issued : "") + (t.valid ? " • Valid " + t.valid : "") + (t.stale ? " • stale" : "");
+  $("taf").innerHTML = t.periods.map(p =>
+    "<div class='tp" + (p.active ? " active" : "") + "'>" +
+    "<span class='cat " + p.cat + "'>" + p.cat + "</span>" +
+    "<span class='lbl'>" + esc(p.label) + "</span>" +
+    "<span class='body'>" + esc([p.wind, p.vis, p.sky].filter(Boolean).join(" · ")) +
+    (p.wx ? " <span class='wx'>" + esc(p.wx) + "</span>" : "") + "</span></div>").join("") +
+    "<div class='tafraw'>" + esc(t.raw || "") + "</div>";
+}
+
+function renderRunway(rw) {
+  const id = $("rwyId"), det = $("rwyDet"), sub = $("rwySub");
+  const set = (a, b, c) => { id.textContent = a; det.firstChild.nodeValue = b; sub.textContent = c || ""; id.className = ""; det.className = "det"; };
+  if (!rw) return set("--", "No runway data", "");
+  if (rw.state === "calm") return set("ANY", "Wind calm", "Use runway in use / traffic");
+  if (rw.state === "variable") return set("--", "Variable wind @ " + rw.wspd + " kt", "Can't compute components");
+  const best = rw.ends.find(e => e.id === rw.best);
+  const side = e => e.xw === 0 ? "" : " from " + e.xw_from;
+  const hwTxt = e => e.hw >= 0 ? "Headwind " + e.hw + " kt" : "TAILWIND " + (-e.hw) + " kt";
+  id.textContent = "RWY " + best.id;
+  const red = best.hw < 0 || best.xw_max >= 15;           // crosswind check includes gusts
+  id.className = red ? "bad" : "";
+  det.className = "det" + (best.xw_max >= 15 ? " bad" : "");
+  const xwTxt = best.gxw != null && best.gxw > best.xw ? best.xw + "G" + best.gxw : String(best.xw);
+  det.firstChild.nodeValue = hwTxt(best) + "  ·  Crosswind " + xwTxt + " kt" + side(best);
+  const parts = [];
+  if (best.ghw != null) parts.push("Gusts: " + (best.ghw >= 0 ? "HW " + best.ghw : "TW " + (-best.ghw)) + " / XW " + best.gxw + " kt");
+  rw.ends.filter(e => e.id !== rw.best).forEach(e =>
+    parts.push("RWY " + e.id + ": " + (e.hw >= 0 ? "HW " + e.hw : "TW " + (-e.hw)) + " / XW " + e.xw_max));
+  sub.textContent = parts.join("   •   ");
+}
+
+async function poll() {
+  try { const r = await fetch("/api/data"); render(await r.json()); }
+  catch (e) { $("status").textContent = "backend unreachable"; }
+}
+
+// Sunset (NOAA "sunrise equation", ±1 min) -> returns epoch ms, or null if the sun never sets
+function sunsetMs(noonLocal, lat, lon) {
+  const rad = Math.PI / 180;
+  const Jd = noonLocal.getTime() / 86400000 + 2440587.5;
+  const n = Math.round(Jd - 2451545.0 + 0.0008 + lon / 360), Js = n - lon / 360;
+  const M = (357.5291 + 0.98560028 * Js) % 360;
+  const C = 1.9148 * Math.sin(M * rad) + 0.0200 * Math.sin(2 * M * rad) + 0.0003 * Math.sin(3 * M * rad);
+  const lam = (M + C + 180 + 102.9372) % 360;
+  const Jt = 2451545.0 + Js + 0.0053 * Math.sin(M * rad) - 0.0069 * Math.sin(2 * lam * rad);
+  const dec = Math.asin(Math.sin(lam * rad) * Math.sin(23.4397 * rad));
+  const cw = (Math.sin(-0.833 * rad) - Math.sin(lat * rad) * Math.sin(dec)) / (Math.cos(lat * rad) * Math.cos(dec));
+  if (cw < -1 || cw > 1) return null;
+  return (Jt + Math.acos(cw) / (2 * Math.PI) - 2440587.5) * 86400000;
+}
+
+// "Night currency starts" = local sunset + 1 hour (FAR 61.57), for the airport's location; cached per day
+let ncCache = { key: "", html: "" };
+function nightCurrency(now) {
+  if (!cfg) return "";
+  const key = now.toDateString() + cfg.airport.icao;
+  if (ncCache.key === key) return ncCache.html;
+  const ms = sunsetMs(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12), cfg.airport.lat, cfg.airport.lon);
+  let html = "<div class='nc'>Night Currency Starts <b>N/A</b></div>";
+  if (ms != null) {
+    const t = new Date(ms + 3600000), hm = { hourCycle: "h23", hour: "2-digit", minute: "2-digit" };
+    const loc = t.toLocaleTimeString("en-GB", hm);
+    const tz = (new Intl.DateTimeFormat([], { timeZoneName: "short" }).formatToParts(t).find(p => p.type === "timeZoneName") || {}).value || "";
+    const zz = t.toLocaleTimeString("en-GB", Object.assign({ timeZone: "UTC" }, hm)).replace(":", "") + "Z";
+    html = "<div class='nc'>Night Currency Starts <b>" + loc + " " + tz + "</b> · " + zz + "</div>";
+  }
+  ncCache = { key, html };
+  return html;
+}
+
+function tick() {
+  const n = new Date(), t = { hourCycle: "h23", hour: "2-digit", minute: "2-digit", second: "2-digit" };
+  const day = n.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
+  const loc = n.toLocaleTimeString("en-GB", t);
+  const tz = (new Intl.DateTimeFormat([], { timeZoneName: "short" }).formatToParts(n)
+    .find(p => p.type === "timeZoneName") || {}).value || "";
+  const z = n.toLocaleTimeString("en-GB", Object.assign({ timeZone: "UTC" }, t));
+  $("clock").innerHTML = "<div class='tl'>" + day + "  " + loc + " " + tz + "</div><div class='tz'>" + z + "Z</div>" + nightCurrency(n);
+}
+tick(); setInterval(tick, 1000);
+window.addEventListener("resize", drawMap);
+
+(async () => {
+  cfg = await (await fetch("/api/config")).json();
+  await loadGeo(); poll(); setInterval(poll, 5000);
+})();
+</script>
+</body>
+</html>

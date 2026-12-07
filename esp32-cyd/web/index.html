@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CAP Airport Display - Web Installer</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.0.1/dist/web/install-button.js?module"></script>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:640px;margin:2rem auto;padding:0 16px;line-height:1.5;color:#222}
+  h1{font-size:1.5rem} ol li{margin:.4rem 0} .note{background:#fff7e0;border:1px solid #e6c200;padding:10px;border-radius:6px;font-size:.9rem}
+  .warn{background:#fdecea;border:1px solid #c0392b;padding:10px;border-radius:6px;font-size:.9rem;margin-top:1rem}
+  #unsupported{display:none}
+</style>
+</head>
+<body>
+<h1>CAP Airport Display - Web Installer</h1>
+<p>Installs the display firmware on a 2.8" ESP32 "Cheap Yellow Display" (ESP32-2432S028) straight from this page. Nothing to download or compile.</p>
+
+<p id="unsupported" class="warn">This browser cannot flash over USB. Use desktop Chrome or Edge (not Firefox, Safari, or a phone).</p>
+
+<esp-web-install-button manifest="manifest.json">
+  <button slot="activate">Install firmware</button>
+  <span slot="unsupported">Your browser does not support Web Serial. Use desktop Chrome or Edge.</span>
+  <span slot="not-allowed">Web Serial needs HTTPS. Open this page from its https:// address.</span>
+</esp-web-install-button>
+
+<ol>
+  <li>Plug the display into your computer with a USB data cable.</li>
+  <li>Click <b>Install firmware</b>, choose the serial port (often "CP210x" or "CH340"), and confirm.</li>
+  <li>When it finishes, the display restarts and shows <b>Wi-Fi setup</b>.</li>
+  <li>On your phone, join the Wi-Fi network <b>CAP-Display-Setup</b>, pick your 2.4 GHz network, and enter its password.</li>
+  <li>The display restarts, joins your Wi-Fi, and starts showing KFCI weather and aircraft.</li>
+</ol>
+
+<div class="note">To change Wi-Fi later: hold the <b>BOOT</b> button while powering up for 2 seconds. The display also opens the setup page by itself if it cannot join the saved network for 3 minutes.</div>
+<div class="warn">Not to be used for flight planning - ONLY USE OFFICIAL SOURCES!</div>
+</body>
+</html>

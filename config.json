@@ -1,0 +1,143 @@
+{
+  "airport": {
+    "icao": "KFCI",
+    "name": "Richmond Executive-Chesterfield Co",
+    "lat": 37.4064,
+    "lon": -77.5248,
+    "runways": [
+      {
+        "id": "15",
+        "mag_hdg": 151,
+        "true_hdg": 141
+      },
+      {
+        "id": "33",
+        "mag_hdg": 331,
+        "true_hdg": 321
+      }
+    ]
+  },
+  "adsb": {
+    "sources": [
+      {
+        "name": "1090",
+        "kind": "local",
+        "enabled": false,
+        "url": "http://localhost:8080/data/aircraft.json"
+      },
+      {
+        "name": "978",
+        "kind": "local",
+        "enabled": false,
+        "url": "http://localhost/skyaware978/data/aircraft.json"
+      },
+      {
+        "name": "net",
+        "kind": "airplanes.live",
+        "enabled": true,
+        "refresh_seconds": 10,
+        "center": {
+          "lat": 37.9,
+          "lon": -79.4,
+          "radius_nm": 250
+        }
+      },
+      {
+        "name": "net2",
+        "kind": "adsb.lol",
+        "enabled": true,
+        "refresh_seconds": 10,
+        "fallback_for": "net",
+        "center": {
+          "lat": 37.9,
+          "lon": -79.4,
+          "radius_nm": 250
+        }
+      }
+    ],
+    "max_position_age_s": 60,
+    "network_center": {
+      "lat": 37.5,
+      "lon": -78.8,
+      "radius_nm": 250
+    }
+  },
+  "map_airports": [
+    {
+      "icao": "KEZF",
+      "lat": 38.2669,
+      "lon": -77.4492
+    },
+    {
+      "icao": "KROA",
+      "lat": 37.3255,
+      "lon": -79.9754
+    },
+    {
+      "icao": "KPHF",
+      "lat": 37.1319,
+      "lon": -76.493
+    },
+    {
+      "icao": "KCPK",
+      "lat": 36.6656,
+      "lon": -76.3207
+    },
+    {
+      "icao": "KDAN",
+      "lat": 36.5725,
+      "lon": -79.3363
+    },
+    {
+      "icao": "KHEF",
+      "lat": 38.721,
+      "lon": -77.5151
+    },
+    {
+      "icao": "KJYO",
+      "lat": 39.078,
+      "lon": -77.5575
+    },
+    {
+      "icao": "KOKV",
+      "lat": 39.1435,
+      "lon": -78.1444
+    },
+    {
+      "icao": "KLYH",
+      "lat": 37.3254,
+      "lon": -79.2012
+    },
+    {
+      "icao": "KBKT",
+      "lat": 37.0747,
+      "lon": -77.9518
+    },
+    {
+      "icao": "KRIC",
+      "lat": 37.5052,
+      "lon": -77.3197
+    },
+    {
+      "icao": "KCHO",
+      "lat": 38.1396,
+      "lon": -78.4523
+    }
+  ],
+  "callsign_prefix": "CAP",
+  "area_radius_nm": 10,
+  "area_max_alt_ft": 10000,
+  "show_other_traffic_on_map": true,
+  "map_bbox": {
+    "lat_min": 36.4,
+    "lat_max": 39.6,
+    "lon_min": -83.8,
+    "lon_max": -75.0
+  },
+  "taf_icao": "KRIC",
+  "taf_refresh_seconds": 600,
+  "metar_refresh_seconds": 120,
+  "aircraft_refresh_seconds": 4,
+  "host": "0.0.0.0",
+  "port": 5000
+}
