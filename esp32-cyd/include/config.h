@@ -54,7 +54,7 @@ static const char* const FEED_URLS[] = {
 #define CATS_POLL_S 300
 #define TAF_POLL_S 600
 #define MAX_POSITION_AGE_S 60
-#define PAGE_SECONDS 0             // auto-rotate; tap the screen to advance
+#define PAGE_SECONDS 8             // auto-rotate; tap the screen to advance
 #define TFT_ROTATION 1             // 1 = landscape; 3 = landscape flipped 180 degrees
 
 // HTTPS: verify servers against the root certificates in certs.h. Set to 1 ONLY to diagnose a
