@@ -37,7 +37,8 @@ static bool getStream(const char* url, F onStream) {
   http.useHTTP10(true);          // plain (non-chunked) body so the stream can be parsed directly
   http.setConnectTimeout(8000);
   http.setTimeout(12000);
-  http.setUserAgent("esp32-cap-display/1.0");
+  http.setUserAgent("Mozilla/5.0 (compatible; CAP-Display/1.0)");
+  http.addHeader("Accept", "application/json");
   if (!http.begin(client, url)) return false;
   int code = http.GET();
   bool ok = false;
@@ -99,6 +100,7 @@ static bool fetchAircraft() {
 }
 
 static void task(void*) {
+  disableCore0WDT();
   char ssid[33], pass[65];
   if (!wifisetup::loadCreds(ssid, sizeof(ssid), pass, sizeof(pass))) wifisetup::runPortal();   // first boot: never returns
   WiFi.mode(WIFI_STA);
