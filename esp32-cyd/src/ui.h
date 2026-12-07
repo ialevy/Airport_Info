@@ -423,8 +423,8 @@ static void tick(bool tapped) {
   bool alert = false;
   lockS(); alert = alertActive(); unlockS();
   if (tapped) { nextPage(); lastPage = now; }
-  else if (!alert && now - lastPage >= (uint32_t)PAGE_SECONDS * 1000) { nextPage(); lastPage = now; }
-  else if (alert && page != 0 && now - lastPage >= (uint32_t)PAGE_SECONDS * 1000) { page = 0; drawPage(); lastPage = now; }  // alerts pin the weather page
+  else if (PAGE_SECONDS > 0 && !alert && now - lastPage >= (uint32_t)PAGE_SECONDS * 1000) { nextPage(); lastPage = now; }
+  else if (alert && page != 0 && now - lastPage >= 8000) { page = 0; drawPage(); lastPage = now; }  // alerts still pin the weather page
   if (now - lastClock >= 1000) { lastClock = now; drawClock(); }
   lockS(); uint32_t ver = S.ver; unlockS();
   if (ver != drawnVer) drawPage();
