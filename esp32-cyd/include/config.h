@@ -43,7 +43,7 @@ static const MapApt MAP_AIRPORTS[] = {
 #define FEED_LON (-79.4f)
 #define FEED_RADIUS_NM 250
 static const char* const FEED_URLS[] = {
-  "https://api.airplanes.live/v2/point/%.4f/%.4f/%d",
+  "http://api.airplanes.live/v2/point/%.4f/%.4f/%d",   // airplanes.live documents http:// (https returned 403 on the ESP32)
   "https://api.adsb.lol/v2/point/%.4f/%.4f/%d",
 };
 #define N_FEEDS 2
