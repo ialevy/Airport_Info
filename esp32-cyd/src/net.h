@@ -23,28 +23,80 @@ static feeds::Cfg feedCfg() {
   return c;
 }
 
-// One HTTPS GET; hands the response body to onStream (parsed straight off the socket).
+// Decodes an HTTP/1.1 "chunked" body on the fly (HTTPClient::getStream() hands back the raw socket, chunk markers included).
+class ChunkStream : public Stream {
+  Stream& u;
+  int rem = 0, pk = -2;
+  bool done = false;
+  int rb() {                                  // one byte from the socket, waiting up to 8 s
+    uint32_t t = millis();
+    while (u.available() <= 0) { if (millis() - t > 8000) return -1; delay(1); }
+    return u.read();
+  }
+  bool nextChunk() {                          // read the hex size line (skipping the CRLF that ends the previous chunk)
+    char line[20];
+    for (;;) {
+      int n = 0, c;
+      while ((c = rb()) >= 0 && c != '\n') { if (c != '\r' && n < 19) line[n++] = (char)c; }
+      if (c < 0) { done = true; return false; }
+      if (n == 0) continue;
+      line[n] = 0;
+      long sz = strtol(line, nullptr, 16);
+      if (sz <= 0) { done = true; return false; }
+      rem = (int)sz;
+      return true;
+    }
+  }
+  int pull() {
+    if (done) return -1;
+    if (rem == 0 && !nextChunk()) return -1;
+    int c = rb();
+    if (c < 0) { done = true; return -1; }
+    rem--;
+    return c;
+  }
+ public:
+  explicit ChunkStream(Stream& s) : u(s) {}
+  int available() { return pk >= 0 ? 1 : (done ? 0 : (u.available() > 0 ? 1 : 0)); }
+  int peek() { if (pk == -2) pk = pull(); return pk; }
+  int read() { int c = peek(); pk = -2; return c; }
+  size_t write(uint8_t) { return 0; }
+  void flush() {}
+};
+
+// One GET; hands the response body to onStream (parsed straight off the socket).
 template <class F>
-static bool getStream(const char* url, F onStream) {
+static bool doGet(WiFiClient& client, const char* url, F onStream, bool http11) {
+  HTTPClient http;
+  http.setReuse(false);
+  http.useHTTP10(!http11);       // HTTP/1.0 gives a plain (non-chunked) body; the aircraft feeds need 1.1 + ChunkStream
+  http.setConnectTimeout(8000);
+  http.setTimeout(12000);
+  http.setUserAgent("Mozilla/5.0 (compatible; CAP-Display/1.0)");
+  http.addHeader("Accept", "application/json");
+  if (!http.begin(client, url)) return false;
+  int code = http.GET();
+  bool ok = false;
+  if (code == HTTP_CODE_OK) {
+    Stream& base = http.getStream();
+    if (http11 && http.getSize() < 0) { ChunkStream cs(base); ok = onStream(cs); }   // chunked body
+    else ok = onStream(base);
+  } else Serial.printf("GET %s -> %d\n", url, code);
+  http.end();
+  return ok;
+}
+
+// https:// URLs use TLS with the embedded root certificates; http:// URLs use a plain socket (public aircraft data only).
+template <class F>
+static bool getStream(const char* url, F onStream, bool http11 = false) {
+  if (strncmp(url, "http://", 7) == 0) { WiFiClient plain; return doGet(plain, url, onStream, http11); }
   WiFiClientSecure client;
 #if TLS_INSECURE
   client.setInsecure();
 #else
   client.setCACert(CA_ROOTS);
 #endif
-  HTTPClient http;
-  http.setReuse(false);
-  http.useHTTP10(true);          // plain (non-chunked) body so the stream can be parsed directly
-  http.setConnectTimeout(8000);
-  http.setTimeout(12000);
-  http.setUserAgent("esp32-cap-display/1.0");
-  if (!http.begin(client, url)) return false;
-  int code = http.GET();
-  bool ok = false;
-  if (code == HTTP_CODE_OK) ok = onStream(http.getStream());
-  else Serial.printf("GET %s -> %d\n", url, code);
-  http.end();
-  return ok;
+  return doGet(client, url, onStream, http11);
 }
 
 static bool fetchMetar() {
@@ -83,7 +135,7 @@ static bool fetchAircraft() {
     char url[120];
     snprintf(url, sizeof(url), FEED_URLS[i], FEED_LAT, FEED_LON, FEED_RADIUS_NM);
     int n = -1;
-    bool ok = getStream(url, [&](Stream& s) { n = feeds::parseAircraft(s, c, tmpSnap); return n >= 0; });
+    bool ok = getStream(url, [&](Stream& s) { n = feeds::parseAircraft(s, c, tmpSnap); return n >= 0; }, true);
     if (ok) {
       lockS();
       S.ac = tmpSnap; S.acOk = true; S.acMs = millis(); S.acFailing = false;
@@ -99,6 +151,7 @@ static bool fetchAircraft() {
 }
 
 static void task(void*) {
+  disableCore0WDT();   // TLS handshakes and big JSON parses keep this core busy for seconds; the idle-task watchdog would reboot us
   char ssid[33], pass[65];
   if (!wifisetup::loadCreds(ssid, sizeof(ssid), pass, sizeof(pass))) wifisetup::runPortal();   // first boot: never returns
   WiFi.mode(WIFI_STA);

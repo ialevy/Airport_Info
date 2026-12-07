@@ -14,6 +14,7 @@ static SPIClass touchSPI(VSPI);
 static XPT2046_Touchscreen ts(33, 36);   // CS, IRQ
 
 void setup() {
+  disableCore0WDT();   // long TLS handshakes on core 0 would otherwise trip the idle-task watchdog and reboot
   Serial.begin(115200);
   gMutex = xSemaphoreCreateMutex();
   memset(&S, 0, sizeof(S));
@@ -37,7 +38,7 @@ void setup() {
   touchSPI.begin(25, 39, 32, 33);        // CLK, MISO, MOSI, CS
   ts.begin(touchSPI);
   ts.setRotation(TFT_ROTATION);
-  xTaskCreatePinnedToCore(net::task, "net", 16384, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(net::task, "net", 16384, nullptr, 0, nullptr, 0);   // priority 0 = same as idle, so the idle watchdog always gets CPU time
 }
 
 void loop() {
